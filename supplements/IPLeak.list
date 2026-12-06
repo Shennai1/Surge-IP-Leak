@@ -157,7 +157,9 @@ DOMAIN,check.torproject.org
 DOMAIN,geospoof.com
 DOMAIN,www.geospoof.com
 DOMAIN,hackmyip.com
-DOMAIN,am.i.mullvad.net
+# Dedicated IPv4 and IPv6 connection-check hosts in Mullvad's client.
+# https://github.com/mullvad/mullvadvpn-app/blob/main/mullvad-daemon/src/geoip.rs
+DOMAIN-SUFFIX,am.i.mullvad.net
 DOMAIN,ipv6-leak.astrill.com
 DOMAIN-SUFFIX,dnsleak.astrdns.com
 
@@ -233,21 +235,10 @@ DOMAIN-SUFFIX,ipv6ready.me
 DOMAIN-SUFFIX,sixte.st
 DOMAIN-SUFFIX,ip6.ro
 DOMAIN-SUFFIX,ipv6.uz
-# https://ipv6test.google.com/ loads rotating <number>-ipv6test hosts in these two zones.
-# Match the observed six-digit prefixes and shorter unpadded variants.
+# https://ipv6test.google.com/ loads rotating hosts with the fixed -ipv6test marker.
 DOMAIN,ipv6test.google.com
-DOMAIN-WILDCARD,[0-9]-ipv6test.ds.metric.gstatic.com
-DOMAIN-WILDCARD,[0-9][0-9]-ipv6test.ds.metric.gstatic.com
-DOMAIN-WILDCARD,[0-9][0-9][0-9]-ipv6test.ds.metric.gstatic.com
-DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9]-ipv6test.ds.metric.gstatic.com
-DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9][0-9]-ipv6test.ds.metric.gstatic.com
-DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9][0-9][0-9]-ipv6test.ds.metric.gstatic.com
-DOMAIN-WILDCARD,[0-9]-ipv6test.v4.metric.gstatic.com
-DOMAIN-WILDCARD,[0-9][0-9]-ipv6test.v4.metric.gstatic.com
-DOMAIN-WILDCARD,[0-9][0-9][0-9]-ipv6test.v4.metric.gstatic.com
-DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9]-ipv6test.v4.metric.gstatic.com
-DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9][0-9]-ipv6test.v4.metric.gstatic.com
-DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9][0-9][0-9]-ipv6test.v4.metric.gstatic.com
+DOMAIN-WILDCARD,*-ipv6test.ds.metric.gstatic.com
+DOMAIN-WILDCARD,*-ipv6test.v4.metric.gstatic.com
 # https://v6test.ipgg.cn/ documents its three dedicated IP echo probes.
 DOMAIN,v6test.ipgg.cn
 DOMAIN,ip.ipgg.cn

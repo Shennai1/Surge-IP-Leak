@@ -24,9 +24,10 @@ IPV6_PROBES_URL = (
 )
 USER_AGENT = "Surge-IP-Leak/1.0 (+https://github.com/Shennai1/Surge-IP-Leak)"
 HOST_LABEL_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
-# One block of digit classes in a DNS label, with optional literal text on either side.
-NUMERIC_LABEL_PATTERN = re.compile(
+# A block of digit classes, or a leading star followed by a fixed probe marker.
+WILDCARD_LABEL_PATTERN = re.compile(
     r"(?:[a-z0-9][a-z0-9-]*)?(?:\[0-9\]){1,6}(?:[a-z0-9-]*[a-z0-9])?"
+    r"|\*-[a-z0-9](?:[a-z0-9-]*[a-z0-9])?"
 )
 
 
@@ -109,8 +110,8 @@ def parse_supplement(text: str, *, allow_wildcard: bool = True) -> list[Rule]:
         elif kind == "DOMAIN-WILDCARD" and allow_wildcard:
             label, _, suffix = value.lower().partition(".")
             label_length = len(label.replace("[0-9]", "0"))
-            if not NUMERIC_LABEL_PATTERN.fullmatch(label) or label_length > 63:
-                raise ValueError(f"invalid numeric wildcard on line {number}: {line!r}")
+            if not WILDCARD_LABEL_PATTERN.fullmatch(label) or label_length > 63:
+                raise ValueError(f"invalid wildcard on line {number}: {line!r}")
             suffix = validated_hostname(suffix)
             if label_length + len(suffix) + 1 > 253:
                 raise ValueError(f"wildcard hostname is too long on line {number}: {line!r}")
