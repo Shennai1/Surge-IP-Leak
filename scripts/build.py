@@ -24,8 +24,10 @@ IPV6_PROBES_URL = (
 )
 USER_AGENT = "Surge-IP-Leak/1.0 (+https://github.com/Shennai1/Surge-IP-Leak)"
 HOST_LABEL_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
-# Numeric labels such as [0-9][0-9][0-9][0-9] or api[0-9][0-9].
-NUMERIC_LABEL_PATTERN = re.compile(r"(?:[a-z0-9][a-z0-9-]*)?(?:\[0-9\]){1,4}")
+# One block of digit classes in a DNS label, with optional literal text on either side.
+NUMERIC_LABEL_PATTERN = re.compile(
+    r"(?:[a-z0-9][a-z0-9-]*)?(?:\[0-9\]){1,6}(?:[a-z0-9-]*[a-z0-9])?"
+)
 
 
 @dataclass(frozen=True)

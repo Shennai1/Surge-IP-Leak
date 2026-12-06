@@ -46,6 +46,8 @@ class RuleTests(unittest.TestCase):
             "DOMAIN,-foo.example", "DOMAIN,foo_bar.example", "DOMAIN,foo:443.example",
             "DOMAIN-WILDCARD,*.example.com", "DOMAIN-WILDCARD,[0-9].example",
             "DOMAIN-WILDCARD,a[0-9]*.example.com", "DOMAIN-WILDCARD,foo.-bad.example",
+            "DOMAIN-WILDCARD,[0-9]-foo-.example.com",
+            "DOMAIN-WILDCARD,[0-9]x[0-9].example.com",
         ):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 build.parse_supplement(row)
@@ -72,6 +74,17 @@ class RuleTests(unittest.TestCase):
             build.semantic_deduplicate([rule, build.Rule("DOMAIN-SUFFIX", "ip138.com")]),
             ([], ["ip138.com"], []),
         )
+
+
+    def test_numeric_wildcard_accepts_literal_hostname_ending(self):
+        pattern = "[0-9]" * 6 + "-ipv6test.ds.metric.gstatic.com"
+        [rule] = build.parse_supplement(f"DOMAIN-WILDCARD,{pattern}\n")
+        exact = build.Rule("DOMAIN", "814332-ipv6test.ds.metric.gstatic.com")
+        self.assertTrue(build.rules_overlap(rule, exact))
+        self.assertTrue(build.rules_overlap(rule, build.Rule("DOMAIN-SUFFIX", exact.domain)))
+        self.assertTrue(build.rules_overlap(rule, build.Rule("DOMAIN-SUFFIX", "gstatic.com")))
+        self.assertEqual(build.semantic_deduplicate([rule, exact]), ([], [], [pattern]))
+
 
 class ProbeTests(unittest.TestCase):
     def test_only_visible_probe_hosts_are_collected(self):
@@ -215,6 +228,12 @@ class BuildTests(unittest.TestCase):
             "api.ipquery.io", "api.iplocate.io", "free.freeipapi.com", "ip233.cn",
             "2027.ip138.com", "api13.scamalytics.com", "api6.ipbot.net",
             "dns-session.doileak.com", "api.ipfinal.com", "probe.ip.api.skk.moe",
+            "nipw.cn", "4.wsmdn.top", "6.wsmdn.top", "test.wsmdn.top",
+            "ipv6test.google.com", "525040-ipv6test.ds.metric.gstatic.com",
+            "814332-ipv6test.ds.metric.gstatic.com", "365013-ipv6test.v4.metric.gstatic.com",
+            "7-ipv6test.v4.metric.gstatic.com", "50217-ipv6test.ds.metric.gstatic.com",
+            "ipchicken.com", "www.ipchicken.com", "myip.wtf", "www.geolocation.com",
+            "check.labs.greynoise.io",
         ):
             with self.subTest(host=host):
                 self.assertTrue(matches(host))
@@ -228,6 +247,11 @@ class BuildTests(unittest.TestCase):
             "www.netease.com", "blog.quzei.com",
             "dns.surfsharkdns.com", "api.bigdatacloud.net", "support.skk.moe",
             "app.ip2geo.dev", "cdn.geospoof.com", "ipgg.cn", "myip.dnsomatic.com",
+            "static.wsmdn.top", "umami.wsmdn.top", "boce-api.api-ipw.wsmdn.top",
+            "viz.greynoise.io", "sspanel.net", "tools.keycdn.com",
+            "fonts.gstatic.com", "www.google.com", "ipv6.google.com",
+            "some-ipv6test.ds.metric.gstatic.com", "123456-other.ds.metric.gstatic.com",
+            "a.123456-ipv6test.ds.metric.gstatic.com", "123456-ipv6test.v6.metric.gstatic.com",
         ):
             with self.subTest(host=host):
                 self.assertFalse(matches(host))

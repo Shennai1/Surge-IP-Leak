@@ -60,6 +60,11 @@ DOMAIN,www.myip.com
 DOMAIN,api.myip.com
 DOMAIN,wtfismyip.com
 DOMAIN,ipecho.net
+# Visitor IP displays: https://www.ipchicken.com/ https://myip.wtf/ https://www.geolocation.com/
+DOMAIN,ipchicken.com
+DOMAIN,www.ipchicken.com
+DOMAIN,myip.wtf
+DOMAIN,www.geolocation.com
 # https://seeip.org/ lists API hosts for IPv4, IPv6 and dual-stack.
 DOMAIN-SUFFIX,seeip.org
 # https://ipquery.io/developers/api
@@ -94,6 +99,8 @@ DOMAIN,www.scamalytics.com
 # https://docs.scamalytics.com/ip-fraud-risk-api/v3/
 DOMAIN-WILDCARD,api[0-9][0-9].scamalytics.com
 DOMAIN-SUFFIX,ipqualityscore.com
+# https://check.labs.greynoise.io/ checks the visitor IP.
+DOMAIN,check.labs.greynoise.io
 DOMAIN,spur.us
 DOMAIN,api.spur.us
 DOMAIN,app.spur.us
@@ -187,6 +194,11 @@ DOMAIN-SUFFIX,ip111.cn
 # https://chaipip.com/ https://ip233.cn/
 DOMAIN,chaipip.com
 DOMAIN,ip233.cn
+# The homepage lists the separate IPv4, IPv6 and dual-stack echo hosts: https://nipw.cn/
+DOMAIN,nipw.cn
+DOMAIN,4.wsmdn.top
+DOMAIN,6.wsmdn.top
+DOMAIN,test.wsmdn.top
 # Client-side source: https://github.com/jason5ng32/MyIP/blob/main/frontend/utils/getips/ipipnet.js
 DOMAIN,ipip.net
 DOMAIN,www.ipip.net
@@ -221,6 +233,21 @@ DOMAIN-SUFFIX,ipv6ready.me
 DOMAIN-SUFFIX,sixte.st
 DOMAIN-SUFFIX,ip6.ro
 DOMAIN-SUFFIX,ipv6.uz
+# https://ipv6test.google.com/ loads rotating <number>-ipv6test hosts in these two zones.
+# Match the observed six-digit prefixes and shorter unpadded variants.
+DOMAIN,ipv6test.google.com
+DOMAIN-WILDCARD,[0-9]-ipv6test.ds.metric.gstatic.com
+DOMAIN-WILDCARD,[0-9][0-9]-ipv6test.ds.metric.gstatic.com
+DOMAIN-WILDCARD,[0-9][0-9][0-9]-ipv6test.ds.metric.gstatic.com
+DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9]-ipv6test.ds.metric.gstatic.com
+DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9][0-9]-ipv6test.ds.metric.gstatic.com
+DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9][0-9][0-9]-ipv6test.ds.metric.gstatic.com
+DOMAIN-WILDCARD,[0-9]-ipv6test.v4.metric.gstatic.com
+DOMAIN-WILDCARD,[0-9][0-9]-ipv6test.v4.metric.gstatic.com
+DOMAIN-WILDCARD,[0-9][0-9][0-9]-ipv6test.v4.metric.gstatic.com
+DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9]-ipv6test.v4.metric.gstatic.com
+DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9][0-9]-ipv6test.v4.metric.gstatic.com
+DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9][0-9][0-9]-ipv6test.v4.metric.gstatic.com
 # https://v6test.ipgg.cn/ documents its three dedicated IP echo probes.
 DOMAIN,v6test.ipgg.cn
 DOMAIN,ip.ipgg.cn
