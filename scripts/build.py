@@ -12,6 +12,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -23,6 +24,8 @@ IPV6_PROBES_URL = (
 )
 USER_AGENT = "Surge-IP-Leak/1.0 (+https://github.com/Shennai1/Surge-IP-Leak)"
 HOST_LABEL_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+# Numeric labels such as [0-9][0-9][0-9][0-9] or api[0-9][0-9].
+NUMERIC_LABEL_PATTERN = re.compile(r"(?:[a-z0-9][a-z0-9-]*)?(?:\[0-9\]){1,4}")
 
 
 @dataclass(frozen=True)
@@ -88,7 +91,7 @@ def validated_hostname(value: str) -> str:
     raise ValueError(f"IP literals are not domain rules: {value!r}")
 
 
-def parse_supplement(text: str) -> list[Rule]:
+def parse_supplement(text: str, *, allow_wildcard: bool = True) -> list[Rule]:
     """Fail on malformed curated rules instead of silently losing coverage."""
     rules: list[Rule] = []
     for number, raw_line in enumerate(text.splitlines(), 1):
@@ -96,16 +99,30 @@ def parse_supplement(text: str) -> list[Rule]:
         if not line:
             continue
         fields = [field.strip() for field in line.split(",")]
-        if len(fields) != 2 or fields[0] not in {"DOMAIN", "DOMAIN-SUFFIX"}:
+        if len(fields) != 2:
             raise ValueError(f"invalid supplement rule on line {number}: {line!r}")
-        rules.append(Rule(fields[0], validated_hostname(fields[1])))
+        kind, value = fields
+        if kind in {"DOMAIN", "DOMAIN-SUFFIX"}:
+            domain = validated_hostname(value)
+        elif kind == "DOMAIN-WILDCARD" and allow_wildcard:
+            label, _, suffix = value.lower().partition(".")
+            label_length = len(label.replace("[0-9]", "0"))
+            if not NUMERIC_LABEL_PATTERN.fullmatch(label) or label_length > 63:
+                raise ValueError(f"invalid numeric wildcard on line {number}: {line!r}")
+            suffix = validated_hostname(suffix)
+            if label_length + len(suffix) + 1 > 253:
+                raise ValueError(f"wildcard hostname is too long on line {number}: {line!r}")
+            domain = f"{label}.{suffix}"
+        else:
+            raise ValueError(f"invalid supplement rule on line {number}: {line!r}")
+        rules.append(Rule(kind, domain))
     if not rules:
         raise ValueError("refusing an empty supplement")
     return rules
 
 
-def parse_ipv6_probes(text: str) -> list[Rule]:
-    """Extract only v4/v6 probe hosts, not providers' unrelated parent domains."""
+def parse_ipv6_probes(text: str, exclusions: tuple[Rule, ...] = ()) -> list[Rule]:
+    """Use a dedicated mirror suffix only when both manifest probes identify it."""
     payload = json.loads(text)
     sites = payload.get("sites") if isinstance(payload, dict) else None
     if not isinstance(sites, dict) or not sites:
@@ -116,6 +133,7 @@ def parse_ipv6_probes(text: str) -> list[Rule]:
             raise ValueError(f"invalid test-ipv6 site: {name!r}")
         if site.get("hide", False):
             continue
+        hosts: list[str] = []
         for family in ("v4", "v6"):
             value = site.get(family)
             if not isinstance(value, str) or any(char.isspace() for char in value):
@@ -130,13 +148,26 @@ def parse_ipv6_probes(text: str) -> list[Rule]:
                 raise ValueError(f"invalid probe URL: {value!r}")
             # Accessing port also validates its syntax and range.
             endpoint.port
-            rules.append(Rule("DOMAIN", validated_hostname(endpoint.hostname)))
+            hosts.append(validated_hostname(endpoint.hostname))
+        v4_label, _, v4_zone = hosts[0].partition(".")
+        v6_label, _, v6_zone = hosts[1].partition(".")
+        if (
+            v4_label in {"ipv4", "v4"}
+            and v6_label in {"ipv6", "v6"}
+            and v4_zone == v6_zone
+            and v4_zone.startswith("test-ipv6.")
+        ):
+            mirror = Rule("DOMAIN-SUFFIX", v4_zone)
+            if not any(rules_overlap(mirror, excluded) for excluded in exclusions):
+                rules.append(mirror)
+                continue
+        rules.extend(Rule("DOMAIN", host) for host in hosts)
     if not rules:
         raise ValueError("refusing a manifest without visible test-ipv6 probes")
-    return rules
+    return [rule for rule in rules if not any(rules_overlap(rule, ex) for ex in exclusions)]
 
 
-def semantic_deduplicate(rules: list[Rule]) -> tuple[list[str], list[str]]:
+def semantic_deduplicate(rules: list[Rule]) -> tuple[list[str], list[str], list[str]]:
     """Remove exact duplicates and rules covered by a parent suffix."""
     suffix_candidates = {rule.domain for rule in rules if rule.kind == "DOMAIN-SUFFIX"}
     exact_candidates = {rule.domain for rule in rules if rule.kind == "DOMAIN"}
@@ -146,33 +177,47 @@ def semantic_deduplicate(rules: list[Rule]) -> tuple[list[str], list[str]]:
         if not suffix_covers(domain, kept_suffixes):
             kept_suffixes.add(domain)
 
+    wildcards = sorted({
+        rule.domain for rule in rules
+        if rule.kind == "DOMAIN-WILDCARD"
+        and not suffix_covers(rule.domain.partition(".")[2], kept_suffixes)
+    })
     kept_domains = {
-        domain for domain in exact_candidates if not suffix_covers(domain, kept_suffixes)
+        domain for domain in exact_candidates
+        if not suffix_covers(domain, kept_suffixes)
+        and not any(fnmatchcase(domain, pattern) for pattern in wildcards)
     }
-    return sorted(kept_domains), sorted(kept_suffixes)
+    return sorted(kept_domains), sorted(kept_suffixes), wildcards
 
 
-def render(domains: list[str], suffixes: list[str]) -> str:
-    total = len(domains) + len(suffixes)
+def render(domains: list[str], suffixes: list[str], wildcards: list[str]) -> str:
+    total = len(domains) + len(suffixes) + len(wildcards)
     header = [
         "# Surge IP / DNS / IPv6 leak detection rules",
         "# Generated by scripts/build.py; do not edit manually.",
-        f"# Rules: {total} (DOMAIN: {len(domains)}, DOMAIN-SUFFIX: {len(suffixes)})",
+        f"# Rules: {total} (DOMAIN: {len(domains)}, DOMAIN-SUFFIX: {len(suffixes)}, "
+        f"DOMAIN-WILDCARD: {len(wildcards)})",
         "# Sources:",
         "# - supplements/IPLeak.list: reviewed sites and dedicated endpoints",
-        "# - falling-sky/source: visible v4/v6 probe hostnames (exact matches)",
+        "# - falling-sky/source: visible v4/v6 probe hostnames",
         "# - supplements/exclusions.list: shared and out-of-scope hosts",
         "",
     ]
     body = [*(f"DOMAIN,{domain}" for domain in domains)]
-    if domains and suffixes:
-        body.append("")
-    body.extend(f"DOMAIN-SUFFIX,{domain}" for domain in suffixes)
+    for kind, values in (("DOMAIN-SUFFIX", suffixes), ("DOMAIN-WILDCARD", wildcards)):
+        if body and values:
+            body.append("")
+        body.extend(f"{kind},{value}" for value in values)
     return "\n".join((*header, *body, ""))
 
 
 def rules_overlap(first: Rule, second: Rule) -> bool:
-    """A suffix can match both its own hostname and descendants."""
+    """Check a proposed rule against an exact hostname or suffix."""
+    if first.kind == "DOMAIN-WILDCARD":
+        suffix = first.domain.partition(".")[2]
+        return fnmatchcase(second.domain, first.domain) or (
+            second.kind == "DOMAIN-SUFFIX" and suffix_covers(suffix, {second.domain})
+        )
     return (
         first.domain == second.domain
         or (first.kind == "DOMAIN-SUFFIX" and second.domain.endswith("." + first.domain))
@@ -182,14 +227,15 @@ def rules_overlap(first: Rule, second: Rule) -> bool:
 
 def build() -> str:
     rules = parse_supplement((REVIEWED / "IPLeak.list").read_text(encoding="utf-8"))
-    exclusions = parse_supplement((REVIEWED / "exclusions.list").read_text(encoding="utf-8"))
+    exclusions = parse_supplement(
+        (REVIEWED / "exclusions.list").read_text(encoding="utf-8"), allow_wildcard=False
+    )
     for rule in rules:
         for excluded in exclusions:
             if rules_overlap(rule, excluded):
                 raise ValueError(f"reviewed rule overlaps an excluded host: {rule.domain}, {excluded.domain}")
 
-    probes = parse_ipv6_probes(fetch(IPV6_PROBES_URL))
-    rules.extend(probe for probe in probes if not any(rules_overlap(probe, ex) for ex in exclusions))
+    rules.extend(parse_ipv6_probes(fetch(IPV6_PROBES_URL), tuple(exclusions)))
     return render(*semantic_deduplicate(rules))
 
 

@@ -34,7 +34,7 @@ class RuleTests(unittest.TestCase):
         )
         self.assertEqual(
             build.semantic_deduplicate(rules),
-            (["ip.example.com", "not-aapq.net"], ["aapq.net"]),
+            (["ip.example.com", "not-aapq.net"], ["aapq.net"], []),
         )
         self.assertFalse(build.suffix_covers("aapq.net.attacker.example", {"aapq.net"}))
 
@@ -44,9 +44,34 @@ class RuleTests(unittest.TestCase):
             "DOMAIN,*.example.com", "DOMAIN,example.com,Proxy", "IP-CIDR,1.2.3.0/24",
             "DOMAIN,https://example.com", "DOMAIN,1.2.3.4", "DOMAIN,foo..example",
             "DOMAIN,-foo.example", "DOMAIN,foo_bar.example", "DOMAIN,foo:443.example",
+            "DOMAIN-WILDCARD,*.example.com", "DOMAIN-WILDCARD,[0-9].example",
+            "DOMAIN-WILDCARD,a[0-9]*.example.com", "DOMAIN-WILDCARD,foo.-bad.example",
         ):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 build.parse_supplement(row)
+
+    def test_numeric_wildcard_coverage_and_exclusions(self):
+        rule, exact, business = build.parse_supplement(
+            "DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9].ip138.com\n"
+            "DOMAIN,2026.ip138.com\n"
+            "DOMAIN,bifen.ip138.com\n"
+        )
+        self.assertEqual(
+            build.semantic_deduplicate([rule, exact, business, rule]),
+            (["bifen.ip138.com"], [], [rule.domain]),
+        )
+        for kind, host in (
+            ("DOMAIN", "2027.ip138.com"),
+            ("DOMAIN-SUFFIX", "ip138.com"),
+            ("DOMAIN-SUFFIX", "2027.ip138.com"),
+        ):
+            self.assertTrue(build.rules_overlap(rule, build.Rule(kind, host)))
+        for host in ("bifen.ip138.com", "x.2027.ip138.com", "2027.ip138.com.example"):
+            self.assertFalse(build.rules_overlap(rule, build.Rule("DOMAIN", host)))
+        self.assertEqual(
+            build.semantic_deduplicate([rule, build.Rule("DOMAIN-SUFFIX", "ip138.com")]),
+            ([], ["ip138.com"], []),
+        )
 
 class ProbeTests(unittest.TestCase):
     def test_only_visible_probe_hosts_are_collected(self):
@@ -82,10 +107,31 @@ class ProbeTests(unittest.TestCase):
         probes = build.parse_ipv6_probes(manifest(
             mirror={"v4": "https://v4.test-ipv6.example/a", "v6": "https://v6.test-ipv6.example/a"}
         ))
-        self.assertEqual(
-            build.semantic_deduplicate([*probes, build.Rule("DOMAIN-SUFFIX", "test-ipv6.example")]),
-            ([], ["test-ipv6.example"]),
+        self.assertEqual(probes, [build.Rule("DOMAIN-SUFFIX", "test-ipv6.example")])
+
+    def test_mirror_collapses_only_dedicated_paired_hosts(self):
+        text = manifest(
+            dedicated={"site": "provider.example",
+                       "v4": "https://v4.test-ipv6.provider.example/a",
+                       "v6": "https://v6.test-ipv6.provider.example/a"},
+            provider={"site": "test-ipv6.example",
+                      "v4": "https://ipv4.provider.example/a",
+                      "v6": "https://ipv6.provider.example/a"},
+            mismatched={"v4": "https://ipv4.test-ipv6.mirror.example/a",
+                        "v6": "https://ipv6.other.example/a"},
         )
+        self.assertEqual(build.parse_ipv6_probes(text), [
+            build.Rule("DOMAIN-SUFFIX", "test-ipv6.provider.example"),
+            build.Rule("DOMAIN", "ipv4.provider.example"),
+            build.Rule("DOMAIN", "ipv6.provider.example"),
+            build.Rule("DOMAIN", "ipv4.test-ipv6.mirror.example"),
+            build.Rule("DOMAIN", "ipv6.other.example"),
+        ])
+        exclusion = build.Rule("DOMAIN", "shared.test-ipv6.provider.example")
+        self.assertEqual(build.parse_ipv6_probes(text, (exclusion,))[:2], [
+            build.Rule("DOMAIN", "v4.test-ipv6.provider.example"),
+            build.Rule("DOMAIN", "v6.test-ipv6.provider.example"),
+        ])
 
 
 class BuildTests(unittest.TestCase):
@@ -165,6 +211,10 @@ class BuildTests(unittest.TestCase):
             "id.dns.myipstack.com", "id.map.help.every1dns.net",
             "id.ipv4.surfsharkdns.com", "id.t.dnsleakscan.com", "id.nstool.netease.com",
             "v6.ipgg.cn",
+            "bscan.info", "deviceinfo.io", "ipleaks.io", "chaipip.com", "ip.gs",
+            "api.ipquery.io", "api.iplocate.io", "free.freeipapi.com", "ip233.cn",
+            "2027.ip138.com", "api13.scamalytics.com", "api6.ipbot.net",
+            "dns-session.doileak.com", "api.ipfinal.com", "probe.ip.api.skk.moe",
         ):
             with self.subTest(host=host):
                 self.assertTrue(matches(host))
@@ -176,6 +226,8 @@ class BuildTests(unittest.TestCase):
             "ipv4.ddnspod.com", "ipv6.ddnspod.com", "necaptcha.nosdn.127.net",
             "perfops.byte-test.com", "pubstatic.b0.upaiyun.com",
             "www.netease.com", "blog.quzei.com",
+            "dns.surfsharkdns.com", "api.bigdatacloud.net", "support.skk.moe",
+            "app.ip2geo.dev", "cdn.geospoof.com", "ipgg.cn", "myip.dnsomatic.com",
         ):
             with self.subTest(host=host):
                 self.assertFalse(matches(host))

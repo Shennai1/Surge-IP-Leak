@@ -21,11 +21,11 @@ RULE-SET,https://raw.githubusercontent.com/Shennai1/Surge-IP-Leak/main/rules/IPL
 
 ## 订阅来源与维护
 
-- [人工审核清单](supplements/IPLeak.list)收录检测站和实际依赖。对多用途服务用精确主机，对确认需要子域覆盖的专用检测站和动态探测区使用后缀规则。
-- [Falling Sky 官方探针清单](https://github.com/falling-sky/source/blob/master/sites/sites.json)继续每日同步，仅采集未隐藏站点的 IPv4 和 IPv6 探针主机。只发布精确域名。
+- [人工审核清单](supplements/IPLeak.list)收录检测站和实际依赖。多用途服务使用精确主机，专用检测站和动态探测区按需使用后缀。iP138 的四位年份子域和 Scamalytics 的两位数字 API 主机使用 `DOMAIN-WILDCARD`，按主机名格式匹配。
+- [Falling Sky 官方探针清单](https://github.com/falling-sky/source/blob/master/sites/sites.json)继续每日同步，采集未隐藏站点的 IPv4 和 IPv6 探针。成对的 IPv4/IPv6 主机都落在同一 `test-ipv6.*` 专用镜像域时，用该镜像域的后缀涵盖双栈和 MTU 等探针。其他主机使用精确域名。
 - [v2fly](https://github.com/v2fly/domain-list-community/blob/master/data/category-ip-geo-detect) 的 `category-ip-geo-detect` 与 `test-ipv6`、[iab0x00 的 IPCheck.txt](https://github.com/iab0x00/ProxyRules/blob/main/Rule/IPCheck.txt) 和 [zzerding 的 ip-test](https://gist.github.com/zzerding/2708745eda41024b366100f6896d0067) 用于人工发现候选。[IPCheck.ing](https://github.com/jason5ng32/MyIP)、[One-IP](https://github.com/zhihui-hu/one-ip) 和 [Sukka](https://ip.skk.moe/multi) 等检测服务的公开代码或说明用于核实新增条目。
 - [排除清单](supplements/exclusions.list)记录已识别的共享或一般业务主机。构建会过滤远程探针中的排除项，并拒绝会覆盖排除项的人工规则。
-- [裸 IP 清单](rules/IPLeak-IP.list)独立订阅。当前仅包含 [tlund.se](https://tlund.se/) 公布的两个测试地址。IPCheck.ing 源码中的 Cloudflare 裸地址也用于公共 DNS，因而留在默认和可选订阅之外。 [IPCheck.ing IPv4 实现](https://github.com/jason5ng32/MyIP/blob/main/frontend/utils/getips/cloudflare-v4.js) · [IPv6 实现](https://github.com/jason5ng32/MyIP/blob/main/frontend/utils/getips/cloudflare-v6.js) · [Cloudflare DNS 地址](https://developers.cloudflare.com/1.1.1.1/ip-addresses/)
+- [裸 IP 清单](rules/IPLeak-IP.list)独立订阅，包含 [tlund.se](https://tlund.se/) 公布的两个测试地址。test-ipv6 主站已移除历史裸 IP 检测。IPCheck.ing 源码中的 Cloudflare 裸地址还用于公共 DNS。 [test-ipv6 FAQ](https://test-ipv6.com/faq.html) · [IPCheck.ing IPv4 实现](https://github.com/jason5ng32/MyIP/blob/main/frontend/utils/getips/cloudflare-v4.js) · [IPv6 实现](https://github.com/jason5ng32/MyIP/blob/main/frontend/utils/getips/cloudflare-v6.js) · [Cloudflare DNS 地址](https://developers.cloudflare.com/1.1.1.1/ip-addresses/)
 
 ## 构建
 

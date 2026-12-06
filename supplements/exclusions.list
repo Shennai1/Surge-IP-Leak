@@ -20,6 +20,10 @@ DOMAIN,www.cloudflare.com
 DOMAIN,ipv4.ddnspod.com
 DOMAIN,ipv6.ddnspod.com
 DOMAIN,ip.3322.net
+# https://www.dnsomatic.com/docs/api
+DOMAIN,myip.dnsomatic.com
+DOMAIN,checkip.dyndns.com
+DOMAIN,checkip.dyndns.org
 
 # Ordinary services on multi-purpose domains.
 DOMAIN,api.cz88.net
@@ -28,6 +32,15 @@ DOMAIN,bifen.ip138.com
 DOMAIN,caipiao.ip138.com
 DOMAIN,dev.maxmind.com
 DOMAIN,download.maxmind.com
+# Shared with browser and mobile GPS reverse geocoding.
+# https://www.bigdatacloud.com/docs/free-api/free-reverse-geocode-to-city-api
+DOMAIN,api.bigdatacloud.net
+# Resolver hostname used by Surfshark's DNS-over-HTTPS service.
+DOMAIN,dns.surfsharkdns.com
+# https://geospoof.com/privacy documents these product services.
+DOMAIN,cdn.geospoof.com
+DOMAIN,push.geospoof.com
+DOMAIN,app.ip2geo.dev
 
 # Review only the actual leak-test hostnames for VPN providers.
 DOMAIN-SUFFIX,expressvpn.com

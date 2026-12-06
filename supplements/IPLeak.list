@@ -51,6 +51,29 @@ DOMAIN,whatismyipaddress.com
 DOMAIN,www.whatismyipaddress.com
 DOMAIN-SUFFIX,db-ip.com
 DOMAIN-SUFFIX,geojs.io
+# Reviewed public IP sites and caller-IP APIs.
+# https://ip.gs/ https://ipinfo.es/ https://www.myip.com/api-docs/ https://wtfismyip.com/
+DOMAIN,ip.gs
+DOMAIN,ipinfo.es
+DOMAIN,myip.com
+DOMAIN,www.myip.com
+DOMAIN,api.myip.com
+DOMAIN,wtfismyip.com
+DOMAIN,ipecho.net
+# https://seeip.org/ lists API hosts for IPv4, IPv6 and dual-stack.
+DOMAIN-SUFFIX,seeip.org
+# https://ipquery.io/developers/api
+DOMAIN,ipquery.io
+DOMAIN,api.ipquery.io
+# https://www.iplocate.io/docs/ip-intelligence-api/get-current-ip-free-api
+DOMAIN,iplocate.io
+DOMAIN,www.iplocate.io
+DOMAIN,api.iplocate.io
+# https://freeipapi.com/docs/api-reference/get-ip-info
+DOMAIN,freeipapi.com
+DOMAIN,free.freeipapi.com
+# https://ipstack.com/how-to-use-ipstack-api/
+DOMAIN,api.ipstack.com
 DOMAIN-SUFFIX,ip2location.io
 DOMAIN,ip2location.com
 DOMAIN,www.ip2location.com
@@ -68,8 +91,8 @@ DOMAIN,geolite.info
 DOMAIN-SUFFIX,ping0.cc
 DOMAIN,scamalytics.com
 DOMAIN,www.scamalytics.com
-DOMAIN,api11.scamalytics.com
-DOMAIN,api12.scamalytics.com
+# https://docs.scamalytics.com/ip-fraud-risk-api/v3/
+DOMAIN-WILDCARD,api[0-9][0-9].scamalytics.com
 DOMAIN-SUFFIX,ipqualityscore.com
 DOMAIN,spur.us
 DOMAIN,api.spur.us
@@ -81,9 +104,7 @@ DOMAIN-SUFFIX,proxycheck.io
 DOMAIN-SUFFIX,ipscore.io
 DOMAIN-SUFFIX,ipinsight.io
 DOMAIN-SUFFIX,iphey.com
-DOMAIN,ipbot.net
-DOMAIN,api.ipbot.net
-DOMAIN,api4.ipbot.net
+DOMAIN-SUFFIX,ipbot.net
 DOMAIN,checkip.amazonaws.com
 DOMAIN,checkip.global.api.aws
 DOMAIN,whatismyip.akamai.com
@@ -94,6 +115,7 @@ DOMAIN,ipv6.whatismyip.akamai.com
 # https://ipleak.net/ https://browserleaks.net/ https://dnscheck.tools/help
 DOMAIN-SUFFIX,ipleak.net
 DOMAIN-SUFFIX,ipleak.com
+DOMAIN,ipleaks.io
 DOMAIN-SUFFIX,browserleaks.com
 DOMAIN-SUFFIX,browserleaks.io
 DOMAIN-SUFFIX,browserleaks.net
@@ -115,8 +137,11 @@ DOMAIN-SUFFIX,whoer.com
 DOMAIN-SUFFIX,pixelscan.net
 DOMAIN-SUFFIX,ipx.ac
 # Classic entry points of https://www.top10vpn.com/tools/do-i-leak/
-DOMAIN,doileak.com
-DOMAIN,www.doileak.com
+DOMAIN-SUFFIX,doileak.com
+# https://bscan.info/ https://deviceinfo.io/ https://whoer.io/
+DOMAIN,bscan.info
+DOMAIN,deviceinfo.io
+DOMAIN,whoer.io
 DOMAIN,deviceinfo.me
 DOMAIN,www.deviceinfo.me
 DOMAIN,coveryourtracks.eff.org
@@ -144,8 +169,8 @@ DOMAIN-SUFFIX,null-addr.org
 # Multi-egress test sites and their dedicated HTTP probe endpoints.
 # https://ip.skk.moe/multi https://github.com/jason5ng32/MyIP
 # https://github.com/zhihui-hu/one-ip https://ipfinal.com/leak/
-DOMAIN,ip.skk.moe
-DOMAIN,ip.api.skk.moe
+DOMAIN-SUFFIX,ip.skk.moe
+DOMAIN-SUFFIX,ip.api.skk.moe
 DOMAIN,api.skk.moe
 DOMAIN,ipv4-ip.api.skk.moe
 DOMAIN,ipv6-ip.api.skk.moe
@@ -153,20 +178,23 @@ DOMAIN-SUFFIX,ipcheck.ing
 DOMAIN,ip.mihana.me
 DOMAIN,ip.huzhihui.com
 DOMAIN,ip.kitt.tools
-DOMAIN,ipfinal.com
-DOMAIN,api.ipfinal.com
+DOMAIN-SUFFIX,ipfinal.com
 DOMAIN-SUFFIX,iplark.com
 # Random child observed in user's IPLark request log.
 DOMAIN-SUFFIX,aapq.net
 DOMAIN-SUFFIX,ippure.com
 DOMAIN-SUFFIX,ip111.cn
+# https://chaipip.com/ https://ip233.cn/
+DOMAIN,chaipip.com
+DOMAIN,ip233.cn
 # Client-side source: https://github.com/jason5ng32/MyIP/blob/main/frontend/utils/getips/ipipnet.js
 DOMAIN,ipip.net
 DOMAIN,www.ipip.net
 DOMAIN,myip.ipip.net
 DOMAIN,ip138.com
 DOMAIN,www.ip138.com
-DOMAIN,2026.ip138.com
+# https://2026.ip138.com/ uses a four-digit year for its client IP echo host.
+DOMAIN-WILDCARD,[0-9][0-9][0-9][0-9].ip138.com
 DOMAIN,ip.138.com
 DOMAIN,ip.cn
 DOMAIN,www.ip.cn
