@@ -1,0 +1,5 @@
+# Optional literal-address tests. Reviewed 2026-12-06.
+# Operator documents dedicated HTTP tests at both literal addresses.
+# https://tlund.se/
+IP-CIDR,193.178.62.46/32,no-resolve
+IP-CIDR6,2001:67c:1898:11::46/128,no-resolve

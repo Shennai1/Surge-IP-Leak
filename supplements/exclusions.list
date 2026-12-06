@@ -1,0 +1,43 @@
+# Exact exclusions keep reviewed test subdomains under the same parent usable.
+# Suffix exclusions block the whole namespace.
+
+# General-purpose or shared traffic observed alongside detection.
+# https://immersivetranslate.com/zh-Hans/docs/services/
+DOMAIN-SUFFIX,immersivetranslate.com
+DOMAIN-SUFFIX,httpbin.org
+DOMAIN-SUFFIX,bgp.he.net
+DOMAIN-SUFFIX,bgp.tools
+DOMAIN-SUFFIX,51degrees.com
+DOMAIN-SUFFIX,abstractapi.com
+DOMAIN,cdnperf-rum.cdnetworks.net
+DOMAIN,necaptcha.nosdn.127.net
+DOMAIN,perfops.byte-test.com
+DOMAIN,pubstatic.b0.upaiyun.com
+DOMAIN,speed.cloudflare.com
+DOMAIN,www.cloudflare.com
+
+# Shared with DDNS clients. https://gately.cn/news/v0.6.4.1
+DOMAIN,ipv4.ddnspod.com
+DOMAIN,ipv6.ddnspod.com
+DOMAIN,ip.3322.net
+
+# Ordinary services on multi-purpose domains.
+DOMAIN,api.cz88.net
+DOMAIN,qq.ip138.com
+DOMAIN,bifen.ip138.com
+DOMAIN,caipiao.ip138.com
+DOMAIN,dev.maxmind.com
+DOMAIN,download.maxmind.com
+
+# Review only the actual leak-test hostnames for VPN providers.
+DOMAIN-SUFFIX,expressvpn.com
+DOMAIN-SUFFIX,nordvpn.com
+DOMAIN-SUFFIX,surfshark.com
+DOMAIN-SUFFIX,perfect-privacy.com
+DOMAIN-SUFFIX,vpnunlimited.com
+DOMAIN-SUFFIX,vpnmentor.com
+# The whole-provider suffixes must not cover the allowed test hosts.
+DOMAIN,astrill.com
+DOMAIN,www.astrill.com
+DOMAIN,mullvad.net
+DOMAIN,www.mullvad.net

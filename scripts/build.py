@@ -16,24 +16,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
-V2FLY_DATA_BASE = (
-    "https://raw.githubusercontent.com/v2fly/"
-    "domain-list-community/master/data/"
-)
-V2FLY_ROOTS = ("category-ip-geo-detect", "test-ipv6")
-EXTERNAL_SOURCES = (
-    "https://raw.githubusercontent.com/iab0x00/ProxyRules/main/Rule/IPCheck.txt",
-    # Deliberately revision-free: this URL always follows the latest Gist revision.
-    "https://gist.githubusercontent.com/zzerding/"
-    "2708745eda41024b366100f6896d0067/raw/ip-test",
-)
 OUTPUT = Path("rules/IPLeak.list")
-SUPPLEMENT = Path(__file__).resolve().parents[1] / "supplements/IPLeak.list"
+REVIEWED = Path(__file__).resolve().parents[1] / "supplements"
 IPV6_PROBES_URL = (
     "https://raw.githubusercontent.com/falling-sky/source/master/sites/sites.json"
 )
 USER_AGENT = "Surge-IP-Leak/1.0 (+https://github.com/Shennai1/Surge-IP-Leak)"
-LIST_NAME_RE = re.compile(r"^[a-zA-Z0-9._-]+$")
 HOST_LABEL_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 
 
@@ -41,7 +29,6 @@ HOST_LABEL_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 class Rule:
     kind: str
     domain: str
-    attrs: frozenset[str] = frozenset()
 
 
 def fetch(url: str, attempts: int = 3) -> str:
@@ -78,123 +65,6 @@ def normalize_domain(value: str) -> str | None:
     ):
         return None
     return value
-
-
-def parse_v2fly_rule(line: str) -> Rule | None:
-    """Parse a v2fly domain/full rule while retaining its attributes."""
-    parts = line.split()
-    if not parts:
-        return None
-    entry = parts[0]
-    attrs = frozenset(token[1:] for token in parts[1:] if token.startswith("@"))
-
-    if ":" in entry:
-        prefix, value = entry.split(":", 1)
-        prefix = prefix.lower()
-    else:
-        prefix, value = "domain", entry
-
-    if prefix == "full":
-        kind = "DOMAIN"
-    elif prefix == "domain":
-        kind = "DOMAIN-SUFFIX"
-    elif prefix in {"keyword", "regexp", "include"}:
-        return None
-    else:
-        return None
-
-    domain = normalize_domain(value)
-    return Rule(kind, domain, attrs) if domain else None
-
-
-class V2FlyResolver:
-    """Resolve v2fly includes recursively, including attribute selectors."""
-
-    def __init__(self) -> None:
-        self._memo: dict[str, tuple[Rule, ...]] = {}
-
-    def resolve(self, name: str, stack: tuple[str, ...] = ()) -> tuple[Rule, ...]:
-        if name in self._memo:
-            return self._memo[name]
-        if not LIST_NAME_RE.fullmatch(name):
-            raise ValueError(f"invalid v2fly list name: {name!r}")
-        if name in stack:
-            chain = " -> ".join((*stack, name))
-            raise ValueError(f"cyclic v2fly include: {chain}")
-
-        text = fetch(V2FLY_DATA_BASE + name)
-        rules: list[Rule] = []
-        for raw_line in text.splitlines():
-            line = raw_line.split("#", 1)[0].strip()
-            if not line:
-                continue
-
-            parts = line.split()
-            entry = parts[0]
-            if entry.lower().startswith("include:"):
-                included_name = entry.split(":", 1)[1]
-                positive = {
-                    token[1:]
-                    for token in parts[1:]
-                    if token.startswith("@") and not token.startswith("@-")
-                }
-                negative = {
-                    token[2:] for token in parts[1:] if token.startswith("@-")
-                }
-                included = self.resolve(included_name, (*stack, name))
-                rules.extend(
-                    rule
-                    for rule in included
-                    if positive.issubset(rule.attrs) and rule.attrs.isdisjoint(negative)
-                )
-                continue
-
-            rule = parse_v2fly_rule(line)
-            if rule:
-                rules.append(rule)
-
-        result = tuple(rules)
-        self._memo[name] = result
-        return result
-
-
-def parse_external(text: str) -> list[Rule]:
-    """Parse Surge-style and plain-domain upstream lists."""
-    rules: list[Rule] = []
-    for raw_line in text.splitlines():
-        line = raw_line.split("#", 1)[0].strip()
-        if not line or line in {"payload:", "payload"}:
-            continue
-        if line.startswith("-"):
-            line = line[1:].strip().strip("'\"")
-
-        kind = "DOMAIN-SUFFIX"
-        value = line.split()[0]
-        if "," in line:
-            fields = [field.strip() for field in line.split(",")]
-            rule_type = fields[0].upper()
-            if len(fields) < 2:
-                continue
-            if rule_type in {"DOMAIN", "HOST"}:
-                kind = "DOMAIN"
-            elif rule_type in {"DOMAIN-SUFFIX", "HOST-SUFFIX"}:
-                kind = "DOMAIN-SUFFIX"
-            else:
-                continue
-            value = fields[1]
-        elif ":" in value and "://" not in value:
-            prefix, candidate = value.split(":", 1)
-            if prefix.lower() == "full":
-                kind, value = "DOMAIN", candidate
-            elif prefix.lower() == "domain":
-                kind, value = "DOMAIN-SUFFIX", candidate
-            elif prefix.lower() in {"keyword", "regexp", "include"}:
-                continue
-
-        domain = normalize_domain(value)
-        if domain:
-            rules.append(Rule(kind, domain))
-    return rules
 
 
 def suffix_covers(domain: str, suffixes: set[str]) -> bool:
@@ -289,12 +159,9 @@ def render(domains: list[str], suffixes: list[str]) -> str:
         "# Generated by scripts/build.py; do not edit manually.",
         f"# Rules: {total} (DOMAIN: {len(domains)}, DOMAIN-SUFFIX: {len(suffixes)})",
         "# Sources:",
-        "# - v2fly/domain-list-community: category-ip-geo-detect (includes resolved)",
-        "# - v2fly/domain-list-community: test-ipv6",
-        "# - iab0x00/ProxyRules: Rule/IPCheck.txt",
-        "# - zzerding Gist 2708745eda41024b366100f6896d0067: latest ip-test",
-        "# - falling-sky/source: sites/sites.json (visible v4/v6 probe hosts only)",
-        "# - supplements/IPLeak.list: reviewed additions with source references",
+        "# - supplements/IPLeak.list: reviewed sites and dedicated endpoints",
+        "# - falling-sky/source: visible v4/v6 probe hostnames (exact matches)",
+        "# - supplements/exclusions.list: shared and out-of-scope hosts",
         "",
     ]
     body = [*(f"DOMAIN,{domain}" for domain in domains)]
@@ -304,20 +171,26 @@ def render(domains: list[str], suffixes: list[str]) -> str:
     return "\n".join((*header, *body, ""))
 
 
-def build() -> str:
-    resolver = V2FlyResolver()
-    rules: list[Rule] = []
-    for name in V2FLY_ROOTS:
-        rules.extend(resolver.resolve(name))
-    for url in EXTERNAL_SOURCES:
-        rules.extend(parse_external(fetch(url)))
-    rules.extend(parse_ipv6_probes(fetch(IPV6_PROBES_URL)))
-    rules.extend(parse_supplement(SUPPLEMENT.read_text(encoding="utf-8")))
+def rules_overlap(first: Rule, second: Rule) -> bool:
+    """A suffix can match both its own hostname and descendants."""
+    return (
+        first.domain == second.domain
+        or (first.kind == "DOMAIN-SUFFIX" and second.domain.endswith("." + first.domain))
+        or (second.kind == "DOMAIN-SUFFIX" and first.domain.endswith("." + second.domain))
+    )
 
-    domains, suffixes = semantic_deduplicate(rules)
-    if len(domains) + len(suffixes) < 100:
-        raise RuntimeError("refusing to write an unexpectedly small rule set")
-    return render(domains, suffixes)
+
+def build() -> str:
+    rules = parse_supplement((REVIEWED / "IPLeak.list").read_text(encoding="utf-8"))
+    exclusions = parse_supplement((REVIEWED / "exclusions.list").read_text(encoding="utf-8"))
+    for rule in rules:
+        for excluded in exclusions:
+            if rules_overlap(rule, excluded):
+                raise ValueError(f"reviewed rule overlaps an excluded host: {rule.domain}, {excluded.domain}")
+
+    probes = parse_ipv6_probes(fetch(IPV6_PROBES_URL))
+    rules.extend(probe for probe in probes if not any(rules_overlap(probe, ex) for ex in exclusions))
+    return render(*semantic_deduplicate(rules))
 
 
 def main() -> int:

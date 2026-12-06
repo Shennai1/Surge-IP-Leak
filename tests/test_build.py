@@ -1,5 +1,6 @@
 """Offline regression tests for normalization, source parsing and publication."""
 
+import ipaddress
 import json
 import os
 import tempfile
@@ -47,25 +48,6 @@ class RuleTests(unittest.TestCase):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 build.parse_supplement(row)
 
-    def test_includes_full_rules_and_attribute_selectors(self):
-        sources = {
-            "root": "include:child @keep @-drop\nfull:ROOT.EXAMPLE.\n",
-            "child": "full:exact.example @keep\nsuffix.example @keep\n"
-                     "drop.example @keep @drop\nother.example @other\n",
-        }
-        with patch.object(build, "fetch", side_effect=lambda url: sources[url.rsplit("/", 1)[1]]):
-            actual = build.V2FlyResolver().resolve("root")
-        self.assertEqual(
-            {(rule.kind, rule.domain) for rule in actual},
-            {("DOMAIN", "exact.example"), ("DOMAIN-SUFFIX", "suffix.example"),
-             ("DOMAIN", "root.example")},
-        )
-
-    def test_include_cycle_is_rejected(self):
-        with patch.object(build, "fetch", return_value="include:loop"), self.assertRaises(ValueError):
-            build.V2FlyResolver().resolve("loop")
-
-
 class ProbeTests(unittest.TestCase):
     def test_only_visible_probe_hosts_are_collected(self):
         text = manifest(
@@ -108,11 +90,8 @@ class ProbeTests(unittest.TestCase):
 
 class BuildTests(unittest.TestCase):
     def fake_fetch(self, url):
-        if url.startswith(build.V2FLY_DATA_BASE):
-            return "\n".join(f"fixture{index}.example" for index in range(110))
-        if url == build.IPV6_PROBES_URL:
-            return manifest(probe={"v4": "https://v4.probe.example/a", "v6": "https://v6.probe.example/a"})
-        return "DOMAIN-SUFFIX,external.example\n"
+        self.assertEqual(url, build.IPV6_PROBES_URL)
+        return manifest(probe={"v4": "https://v4.probe.example/a", "v6": "https://v6.probe.example/a"})
 
     def test_build_preserves_curated_additions_and_is_stable(self):
         with patch.object(build, "fetch", side_effect=self.fake_fetch):
@@ -120,7 +99,7 @@ class BuildTests(unittest.TestCase):
             second = build.build()
         self.assertEqual(first, second)
         self.assertIn("DOMAIN-SUFFIX,aapq.net\n", first)
-        self.assertIn("DOMAIN,cdnperf-rum.cdnetworks.net\n", first)
+        self.assertNotIn("DOMAIN,cdnperf-rum.cdnetworks.net\n", first)
         self.assertIn("DOMAIN,v4.probe.example\n", first)
 
     def test_supplement_path_is_independent_of_working_directory(self):
@@ -135,7 +114,7 @@ class BuildTests(unittest.TestCase):
 
     def test_missing_supplement_is_not_silently_ignored(self):
         with tempfile.TemporaryDirectory() as temporary:
-            with patch.object(build, "SUPPLEMENT", Path(temporary) / "missing.list"), \
+            with patch.object(build, "REVIEWED", Path(temporary)), \
                  patch.object(build, "fetch", side_effect=self.fake_fetch), \
                  self.assertRaises(FileNotFoundError):
                 build.build()
@@ -150,8 +129,75 @@ class BuildTests(unittest.TestCase):
                 build.main()
             self.assertEqual(output.read_text(encoding="utf-8"), "previous good output\n")
 
-    def test_order_and_attributes_do_not_change_output(self):
-        rules = [build.Rule("DOMAIN", "exact.example", frozenset({"one"})),
+    def test_do_not_publish_shared_hosts_from_manifest(self):
+        probe = manifest(
+            visible={"v4": "https://ipv4.ddnspod.com/ip", "v6": "https://v6.example/ip"}
+        )
+        with patch.object(build, "fetch", return_value=probe):
+            result = build.build()
+        self.assertNotIn("DOMAIN,ipv4.ddnspod.com\n", result)
+        self.assertIn("DOMAIN,v6.example\n", result)
+
+    def test_curated_suffix_cannot_cover_an_exclusion(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "IPLeak.list").write_text("DOMAIN-SUFFIX,ip138.com\n")
+            (directory / "exclusions.list").write_text("DOMAIN,bifen.ip138.com\n")
+            with (
+                patch.object(build, "REVIEWED", directory),
+                patch.object(build, "fetch") as fetch,
+            ):
+                with self.assertRaisesRegex(ValueError, "overlaps an excluded host"):
+                    build.build()
+                fetch.assert_not_called()
+
+    def test_curated_output_matches_probes_and_avoids_business_hosts(self):
+        with patch.object(build, "fetch", side_effect=self.fake_fetch):
+            rules = build.parse_supplement(build.build())
+
+        def matches(host):
+            return any(build.rules_overlap(rule, build.Rule("DOMAIN", host)) for rule in rules)
+
+        for host in (
+            "iplark.com", "session.aapq.net", "ip.skk.moe", "ipv4-ip.api.skk.moe",
+            "4.ipcheck.ing", "6.ipcheck.ing", "64.ipcheck.ing", "ipv6-leak.astrill.com",
+            "my.ip.cn", "2026.ip138.com", "ip.chinaz.com", "ip.huzhihui.com", "ipfinal.com",
+            "id.dns.myipstack.com", "id.map.help.every1dns.net",
+            "id.ipv4.surfsharkdns.com", "id.t.dnsleakscan.com", "id.nstool.netease.com",
+            "v6.ipgg.cn",
+        ):
+            with self.subTest(host=host):
+                self.assertTrue(matches(host))
+
+        for host in (
+            "openai-api.immersivetranslate.com", "detail.tmall.com", "taobao.com",
+            "www.bilibili.com", "api.cz88.net", "random.ip.cn", "bifen.ip138.com",
+            "github.com", "cloudflare.com", "speed.cloudflare.com", "login.nordvpn.com",
+            "ipv4.ddnspod.com", "ipv6.ddnspod.com", "necaptcha.nosdn.127.net",
+            "perfops.byte-test.com", "pubstatic.b0.upaiyun.com",
+            "www.netease.com", "blog.quzei.com",
+        ):
+            with self.subTest(host=host):
+                self.assertFalse(matches(host))
+
+    def test_optional_literal_probe_entries_are_global_single_ip_no_resolve(self):
+        path = build.REVIEWED.parent / "rules" / "IPLeak-IP.list"
+        seen = set()
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line or line.startswith("#"):
+                continue
+            kind, cidr, flag = line.split(",")
+            entry = ipaddress.ip_network(cidr)
+            self.assertEqual(kind, {4: "IP-CIDR", 6: "IP-CIDR6"}[entry.version])
+            self.assertEqual(entry.prefixlen, entry.max_prefixlen)
+            self.assertTrue(entry.is_global and not entry.is_multicast)
+            self.assertEqual(flag, "no-resolve")
+            self.assertNotIn(entry, seen)
+            seen.add(entry)
+        self.assertTrue(seen)
+
+    def test_order_does_not_change_output(self):
+        rules = [build.Rule("DOMAIN", "exact.example"),
                  build.Rule("DOMAIN-SUFFIX", "suffix.example"),
                  build.Rule("DOMAIN", "sub.suffix.example")]
         self.assertEqual(
